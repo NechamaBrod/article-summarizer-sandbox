@@ -1,0 +1,7 @@
+# הסוד לא עולה לגיט — אף פעם
+.streamlit/secrets.toml
+
+# סביבה וקבצים מקומיים
+.venv/
+__pycache__/
+.DS_Store
