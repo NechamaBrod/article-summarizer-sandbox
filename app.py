@@ -18,7 +18,6 @@ def call_claude(model: str, prompt: str, temperature: float, max_tokens: int):
     return client.messages.create(
         model=model,
         max_tokens=max_tokens,
-        temperature=temperature,
         messages=[{"role": "user", "content": prompt}],
     )
 
@@ -28,18 +27,13 @@ def call_claude(model: str, prompt: str, temperature: float, max_tokens: int):
 # אין כאן Streamlit ואין קריאות רשת ישירות — רק לוגיקה של הפיצ'ר.
 # ============================================================
 
-# מחיר בדולרים למיליון טוקנים: (קלט, פלט)
-PRICING = {
-    "claude-haiku-4-5": (1.00, 5.00),
-    "claude-sonnet-4-5": (3.00, 15.00),
-}
 
 
 def build_prompt(article_text: str, summary_type: str) -> str:
     # הנקודה הפדגוגית: המשתמשת לא כותבת פרומפט.
     # הקוד בונה אותו מהבחירה שלה — זה פיצ'ר, לא צ'אט.
     if summary_type == "קצר":
-        instruction = "סכם את המאמר הבא בפסקה אחת קצרה, בעברית."
+        instruction = "סכם את המאמר הבא בפסקה אחת קצרה , בעברית."
     else:  # "נקודות עיקריות"
         instruction = "הצג את הנקודות העיקריות של המאמר הבא כרשימה ממוספרת, בעברית."
     return f"{instruction}\n\nהמאמר:\n{article_text}"
@@ -53,18 +47,22 @@ def summarize(article_text: str, summary_type: str,
     response = call_claude(model, prompt, temperature, max_tokens)
     seconds = time.perf_counter() - start
 
-    input_price, output_price = PRICING[model]
+    # input_price, output_price = PRICING[model]
     tokens_in = response.usage.input_tokens
     tokens_out = response.usage.output_tokens
-    cost = (tokens_in * input_price + tokens_out * output_price) / 1_000_000
+    # cost = (tokens_in * input_price + tokens_out * output_price) / 1_000_000
+
+    # response.content הוא רשימת בלוקים; במודלים עם חשיבה (כמו Opus 5)
+    # הבלוק הראשון הוא ThinkingBlock — לכן מסננים לפי סוג במקום לקחת [0].
+    summary = "".join(block.text for block in response.content if block.type == "text")
 
     return {
-        "summary": response.content[0].text,
+        "summary": summary,
         "prompt": prompt,
         "seconds": seconds,
         "tokens_in": tokens_in,
         "tokens_out": tokens_out,
-        "cost_usd": cost,
+        # "cost_usd": cost,
     }
 
 
@@ -83,7 +81,8 @@ st.caption("סנדבוקס לשיעור: פיצ'ר AI בשלוש שכבות")
 # --- סיידבר: כפתורי המכונה ---
 MODELS = {
     "Haiku 4.5 — זול ומהיר": "claude-haiku-4-5",
-    "Sonnet 4.5 — חזק ויקר יותר": "claude-sonnet-4-5",
+    "Sonnet 5 — חזק ויקר יותר": "claude-sonnet-5",
+    "opus 5 — הכי חזק, הכי יקר": "claude-opus-5",
 }
 with st.sidebar:
     st.header("הגדרות")
@@ -107,7 +106,7 @@ if st.button("סכמי לי", type="primary"):
     col1, col2, col3 = st.columns(3)
     col1.metric("זמן תגובה", f'{result["seconds"]:.1f} שניות')
     col2.metric("טוקנים (קלט / פלט)", f'{result["tokens_in"]} / {result["tokens_out"]}')
-    col3.metric("עלות משוערת", f'${result["cost_usd"]:.4f}')
+    # col3.metric("עלות משוערת", f'${result["cost_usd"]:.4f}')
 
     if show_prompt:
         st.subheader("הפרומפט שנשלח")
